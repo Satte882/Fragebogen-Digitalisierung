@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import csv
 import io
+from .form_catalog import ANSWER_FIELDS
 
 
 COLUMNS = [
     "batch_id", "batch_name", "image_id", "image_number", "filename",
-    *[f"q{n}_{part}" for n in range(1, 6) for part in ("value", "status")],
+    *[f"{field}_{part}" for field in ANSWER_FIELDS for part in ("value", "status")],
+    "date_value", "date_status",
     "text_de", "text_status", "review_mode", "review_status",
 ]
 
@@ -36,14 +38,16 @@ def batch_csv(batch: dict) -> bytes:
             "image_id": item["id"],
             "image_number": item["sequence"],
             "filename": item["filename"],
+            "date_value": final["date"]["value"],
+            "date_status": final["date"]["status"],
             "text_de": final["text"]["german_translation"],
             "text_status": final["text"]["text_status"],
             "review_mode": item["review_mode"],
             "review_status": "confirmed",
         }
-        for number in range(1, 6):
-            question = final[f"q{number}"]
-            record[f"q{number}_value"] = question["value"]
-            record[f"q{number}_status"] = question["status"]
+        for field in ANSWER_FIELDS:
+            question = final[field]
+            record[f"{field}_value"] = question["value"]
+            record[f"{field}_status"] = question["status"]
         writer.writerow({col: safe_cell(record.get(col, "")) for col in COLUMNS})
     return out.getvalue().encode("utf-8-sig")

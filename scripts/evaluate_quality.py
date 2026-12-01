@@ -6,9 +6,10 @@ import json
 from pathlib import Path
 
 from app.contracts import Answer
+from app.form_catalog import ANSWER_FIELDS, YES_NO_FIELDS
 
 
-QUESTIONS = tuple(f"q{i}" for i in range(1, 6))
+QUESTIONS = ANSWER_FIELDS
 
 
 def index_cases(document: dict, key: str = "id") -> dict:
@@ -42,9 +43,11 @@ def score(reference: dict, observed: dict) -> dict:
         if type(truth["requires_review"]) is not bool:
             raise ValueError("requires_review must be a boolean.")
         if truth["answers"].keys() != set(QUESTIONS):
-            raise ValueError("Ground truth requires exactly q1 through q5.")
-        for answer in truth["answers"].values():
-            Answer.model_validate(answer)
+            raise ValueError("Ground truth requires exactly q1 through q38.")
+        for field, answer in truth["answers"].items():
+            parsed = Answer.model_validate(answer)
+            if field in YES_NO_FIELDS and parsed.value not in (None, 1, 2):
+                raise ValueError("Ja/Nein fields only allow 1 or 2.")
         entry = actual[case_id]
         recognition = entry["recognition"] or {}
         hits = sum(truth["answers"][key] == recognition.get(key) for key in QUESTIONS)
@@ -63,7 +66,9 @@ def score(reference: dict, observed: dict) -> dict:
         report["warnings_detected"] += warning and entry["classification"] == "review_required"
         report["technical_failures"] += not recognition
         matches = hits == len(QUESTIONS)
-        complete = all(key in truth for key in ("original_transcript", "german_translation", "text_status"))
+        complete = all(key in truth for key in ("original_transcript", "german_translation", "text_status", "date"))
+        if "date" in truth:
+            matches &= truth["date"] == recognition.get("date")
         for key, label in (("original_transcript", "transcripts"), ("german_translation", "translations")):
             if key in truth:
                 equal = truth[key] == recognition.get("text", {}).get(key)

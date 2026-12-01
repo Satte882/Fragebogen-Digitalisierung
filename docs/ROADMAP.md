@@ -1,3 +1,5 @@
+> Historischer Stand: Die Punkte unten beziehen sich auf das frühere Fünf-Fragen-Formular. Für das neue Formular steht eine unabhängige Modell-Qualitätsmessung aus.
+
 # Roadmap – tatsächlicher Stand (07.11.2026)
 
 ## Umgesetzt (MVP-Code)

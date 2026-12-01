@@ -1,95 +1,97 @@
-"""Synthetic demonstration fixtures. These are NOT model-recognition results."""
+"""Synthetic neutral questionnaire fixtures; never real model results."""
 from __future__ import annotations
-
 import io
 from pathlib import Path
-from PIL import Image, ImageDraw
-
+from PIL import Image, ImageDraw, ImageFont
 from .contracts import Recognition
-
+from .form_catalog import FIELD_LABELS, ANSWER_FIELDS, YES_NO_FIELDS
 
 EXAMPLE_FORMS = Path(__file__).with_name("example_forms")
 BLANK_FORM = "00-leerer-fragebogen.png"
-HANDWRITING_FORMS = (
-    "01-deutscher-freitext.png",
-    "02-unordentliche-handschrift.png",
-    "03-unklares-kreuz.png",
-    "04-leeres-feld-englisch.png",
-    "05-mehrfachmarkierung-franzoesisch.png",
-)
+HANDWRITING_FORMS = ()  # The legacy five-question samples do not match this form.
 
-
-QUESTIONS = (
-    "Informationen verstaendlich?",
-    "Ablauf gut organisiert?",
-    "Zeitplanung nachvollziehbar?",
-    "Unterstuetzung hilfreich?",
-    "Insgesamt zufrieden?",
-)
-
-
-def demo_photo(values: list[int | None | str], comment: str) -> bytes:
-    canvas = Image.new("RGB", (1000, 1230), "white")
+def demo_photo(values, comment):
+    canvas = Image.new("RGB", (1800, 2500), "white")
     draw = ImageDraw.Draw(canvas)
-    draw.text((85, 85), "NEUTRALES TESTFORMULAR / SYNTHETISCHE DATEN", fill="#17293b")
-    draw.text((85, 122), "Bewertung: 1 = niedrig, 4 = hoch", fill="#333333")
-    for idx, (question, value) in enumerate(zip(QUESTIONS, values)):
-        y = 210 + idx * 125
-        draw.text((85, y), f"{idx+1}. {question}", fill="black")
-        for number in (1, 2, 3, 4):
-            x = 420 + (number - 1) * 120
-            draw.rectangle((x, y + 35, x + 39, y + 74), outline="black", width=2)
-            draw.text((x + 12, y + 80), str(number), fill="black")
-            if value == number or (value == "2+3" and number in (2, 3)):
-                draw.line((x + 5, y + 50, x + 16, y + 66, x + 35, y + 39), fill="black", width=4)
-    draw.text((85, 925), "Freitext:", fill="black")
-    draw.text((85, 975), comment[:100], fill="black")
-    for y in (1020, 1060, 1100, 1140):
-        draw.line((85, y, 910, y), fill="#a7b9c8", width=1)
-    buffer = io.BytesIO()
-    canvas.save(buffer, format="JPEG", quality=90)
-    return buffer.getvalue()
+    try:
+        font = ImageFont.truetype("arial.ttf", 23)
+        title = ImageFont.truetype("arial.ttf", 32)
+    except OSError:
+        font = title = ImageFont.load_default()
+    draw.text((50, 40), "NEUTRALER TESTFRAGEBOGEN", font=title, fill="black")
+    draw.text((50, 95), "Reisedatum: ____________________", font=font, fill="black")
+    draw.text((50, 145), "1 = sehr gut; 2 = gut; 3 = durchschnittlich; 4 = schlecht", font=font, fill="black")
+    def heading(text, col, y):
+        x = 50 + col * 875
+        draw.text((x, y), text, font=title, fill="black")
+        draw.line((x, y + 42, x + 820, y + 42), fill="black", width=2)
 
+    def row(field, col, y):
+        x = 50 + col * 875
+        label = FIELD_LABELS[field].split(" · ")[-1]
+        draw.text((x, y), label, font=font, fill="black")
+        choices = (1, 2) if field in YES_NO_FIELDS else (1, 2, 3, 4)
+        for number in choices:
+            bx = x + 510 + (number - 1) * (125 if field in YES_NO_FIELDS else 70)
+            if field in YES_NO_FIELDS:
+                draw.text((bx, y), "Ja" if number == 1 else "Nein", font=font, fill="black")
+                bx += 60
+            draw.ellipse((bx, y, bx + 34, y + 34), outline="black", width=2)
+            if field not in YES_NO_FIELDS:
+                draw.text((bx + 10, y + 2), str(number), font=font, fill="black")
+            value = values.get(field)
+            if value == number or (value == "multiple" and number in (1, 2)):
+                draw.line((bx, y, bx + 34, y + 34), fill="black", width=3)
+                draw.line((bx + 34, y, bx, y + 34), fill="black", width=3)
 
-FIXTURES = [
-    {
-        "filename": "synthetisch_01.jpg",
-        "values": [4, 3, 4, 2, 3],
-        "comment": "Everything was well organized.",
-        "recognition": {
-            **{f"q{i}": {"value": value, "status": "answered"} for i, value in enumerate([4, 3, 4, 2, 3], 1)},
-            "text": {"original_transcript": "Everything was well organized.", "source_language": "en",
-                     "german_translation": "Alles war gut organisiert.", "text_status": "translated"},
-            "warnings": [],
-        },
-    },
-    {
-        "filename": "synthetisch_02.jpg",
-        "values": [2, None, 3, "2+3", 1],
-        "comment": "",
-        "recognition": {
-            "q1": {"value": 2, "status": "answered"},
-            "q2": {"value": None, "status": "no_answer"},
-            "q3": {"value": 3, "status": "answered"},
-            "q4": {"value": None, "status": "multiple"},
-            "q5": {"value": 1, "status": "answered"},
-            "text": {"original_transcript": "", "source_language": "unknown", "german_translation": "", "text_status": "empty"},
-            "warnings": ["Frage 4 ist als Mehrfachmarkierung markiert (synthetisches Prüfszenario)."],
-        },
-    },
-    {
-        "filename": "synthetisch_03.jpg",
-        "values": [4, 4, 4, 4, 4],
-        "comment": "Kurz und angenehm.",
-        "recognition": {
-            **{f"q{i}": {"value": 4, "status": "answered"} for i in range(1, 6)},
-            "text": {"original_transcript": "Kurz und angenehm.", "source_language": "de",
-                     "german_translation": "Kurz und angenehm.", "text_status": "review_required"},
-            "warnings": ["Bitte Freitext manuell kontrollieren (synthetisches Prüfszenario)."],
-        },
-    },
-]
+    heading("Flug", 0, 205)
+    for i, field in enumerate(("q1", "q2")):
+        row(field, 0, 260 + i * 58)
+    for i, field in enumerate(("q3", "q4")):
+        row(field, 1, 260 + i * 58)
+    for hotel, col, start_y in ((1, 0, 390), (2, 0, 730), (3, 1, 390), (4, 1, 730)):
+        heading(f"Hotel {hotel}", col, start_y)
+        for i in range(4):
+            row(f"q{5 + (hotel - 1) * 4 + i}", col, start_y + 55 + i * 58)
+    heading("Bus", 0, 1080)
+    heading("Fahrpersonal", 1, 1080)
+    for i in range(2):
+        row(f"q{21 + i}", 0, 1135 + i * 58)
+        row(f"q{23 + i}", 1, 1135 + i * 58)
+    heading("Reiseleitung", 0, 1285)
+    heading("Allgemeines", 1, 1285)
+    for i in range(4):
+        row(f"q{25 + i}", 0, 1340 + i * 58)
+        row(f"q{29 + i}", 1, 1340 + i * 58)
+    row("q35", 0, 1630)
+    row("q33", 0, 1700)
+    row("q36", 1, 1630)
+    row("q34", 1, 1700)
+    row("q37", 0, 1800)
+    row("q38", 0, 1870)
+    draw.text((50, 1970), "Gesamtfazit:", font=font, fill="black")
+    draw.text((75, 2010), comment, font=font, fill="black")
+    for y in range(2050, 2380, 65):
+        draw.line((50, y, 1750, y), fill="gray", width=1)
+    out = io.BytesIO()
+    canvas.save(out, format="JPEG", quality=90)
+    return out.getvalue()
 
-
-def make_demo_items() -> list[tuple[str, bytes, Recognition]]:
-    return [(f["filename"], demo_photo(f["values"], f["comment"]), Recognition.model_validate(f["recognition"])) for f in FIXTURES]
+def make_demo_items():
+    result = []
+    for index in range(3):
+        values = {field: (1 if field in YES_NO_FIELDS else 2) for field in ANSWER_FIELDS}
+        if index == 0:
+            values.update({"q1": 4, "q2": 3, "q3": 4, "q4": 2, "q5": 3})
+        if index == 1:
+            values.update({"q1": 2, "q2": None, "q3": 3, "q4": "multiple", "q5": 1})
+        answers = {field: {"value": None if value == "multiple" else value,
+                            "status": "multiple" if value == "multiple" else "no_answer" if value is None else "answered"}
+                   for field, value in values.items()}
+        text_status = "review_required" if index == 2 else "translated"
+        raw = {**answers, "date": {"value": "", "status": "no_answer"},
+               "text": {"original_transcript": "Everything was well organized." if index == 0 else "Gut organisiert.", "source_language": "en" if index == 0 else "de",
+                        "german_translation": "Alles war gut organisiert." if index == 0 else "Gut organisiert.", "text_status": text_status},
+               "warnings": []}
+        result.append((f"synthetisch_{index + 1:02}.jpg", demo_photo(values, "Everything was well organized." if index == 0 else "Gut organisiert."), Recognition.model_validate(raw)))
+    return result

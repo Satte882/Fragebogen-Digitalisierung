@@ -6,6 +6,7 @@
   <title>Paper2Data</title>
   <link rel="icon" type="image/svg+xml" href="/static/paper2data.svg" />
   <link rel="stylesheet" href="/static/styles.css" />
+  <script defer src="/static/form-catalog.js"></script>
   <script defer src="/static/app.js"></script>
 </head>
 <body>
@@ -65,7 +66,7 @@
             <p class="eyebrow">ARBEITSBEREICH</p>
             <h2>Vorgänge</h2>
             <button id="toggle-upload" aria-controls="upload-panel" aria-expanded="false">Eigene Bilder hochladen</button>
-            <button id="handwriting-demo-button">Handschrift-Beispiele mit KI testen</button>
+            <button id="handwriting-demo-button" hidden>Handschrift-Beispiele mit KI testen</button>
             <button id="batch-demo-button" class="secondary">30-Bögen-Demo ohne KI</button>
             <a class="blank-form-link" href="/api/examples/blank-form">Leeren Fragebogen herunterladen</a>
             <details class="demo-tools"><summary>Demo-Werkzeuge</summary>

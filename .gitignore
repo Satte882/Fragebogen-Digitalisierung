@@ -20,6 +20,7 @@ build/
 *.egg-info/
 
 # Local user data / session state
+docs/Realer Fragenkatalog_Vorlage_DE mit 4 Hotels.pdf
 uploads/
 downloads/
 outputs/

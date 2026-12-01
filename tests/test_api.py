@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from app.config import Settings
-from app.main import MockProvider, OpenRouterProvider, build_app
+from app.main import MockProvider, HybridProvider, build_app
 from app.providers import ProviderError
 from app.security import password_hash
 from PIL import Image
@@ -25,7 +25,8 @@ def picture(fmt='JPEG'):
 
 
 def q_payload(raw, *, text_status=None, text_de=None, evidence=False):
-    payload={f'q{i}': raw[f'q{i}'] for i in range(1,6)}
+    payload={f'q{i}': raw[f'q{i}'] for i in range(1,39)}
+    payload['date']=raw['date']
     payload['text']={
         'german_translation': raw['text']['german_translation'] if text_de is None else text_de,
         'text_status': raw['text']['text_status'] if text_status is None else text_status,
@@ -361,7 +362,7 @@ def test_live_quotas_charge_failed_calls_before_contacting_provider(monkeypatch)
         attempts += 1
         raise ProviderError("simulated failure")
 
-    monkeypatch.setattr(OpenRouterProvider, "recognize", fail)
+    monkeypatch.setattr(HybridProvider, "recognize", fail)
     app = build_app(Settings(
         admin_password_hash=password_hash("admin-pass-123"),
         test_password_hash=password_hash("test-pass-123"),

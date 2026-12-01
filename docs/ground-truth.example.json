@@ -2,18 +2,169 @@
   "schema_version": 1,
   "cases": [
     {
-      "id": "replace-with-image-id",
-      "requires_review": true,
+      "id": "example-image-id",
+      "requires_review": false,
       "answers": {
-        "q1": {"value": 4, "status": "answered"},
-        "q2": {"value": null, "status": "no_answer"},
-        "q3": {"value": null, "status": "multiple"},
-        "q4": {"value": null, "status": "unreadable"},
-        "q5": {"value": 1, "status": "answered"}
+        "q1": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q2": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q3": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q4": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q5": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q6": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q7": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q8": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q9": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q10": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q11": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q12": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q13": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q14": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q15": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q16": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q17": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q18": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q19": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q20": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q21": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q22": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q23": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q24": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q25": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q26": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q27": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q28": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q29": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q30": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q31": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q32": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q33": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q34": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q35": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q36": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q37": {
+          "value": null,
+          "status": "no_answer"
+        },
+        "q38": {
+          "value": null,
+          "status": "no_answer"
+        }
       },
-      "text_status": "translated",
-      "original_transcript": "Synthetic example.",
-      "german_translation": "Synthetisches Beispiel."
+      "date": {
+        "value": "",
+        "status": "no_answer"
+      },
+      "original_transcript": "",
+      "german_translation": "",
+      "text_status": "empty"
     }
   ]
 }

@@ -25,9 +25,10 @@ from pydantic import BaseModel, Field
 
 from .config import Settings
 from .contracts import Confirmation, Recognition, suggestion
-from .demo import BLANK_FORM, EXAMPLE_FORMS, HANDWRITING_FORMS, make_demo_items
+from .form_catalog import ANSWER_FIELDS
+from .demo import make_demo_items, demo_photo
 from .export import batch_csv
-from .providers import MockProvider, OpenRouterProvider, PROMPT_VERSION, ProviderError
+from .providers import MockProvider, OpenRouterProvider, HybridProvider, PROMPT_VERSION, ProviderError
 from .security import Session, WorkspaceStore, verify_password
 
 
@@ -143,16 +144,20 @@ def review_findings(item: dict) -> list[dict]:
     if item["source"] == "mock_upload":
         return [{"field": "image", "kind": "mock", "reason": "Demo-Modus. Dieses Bild wurde nicht automatisch erkannt."}]
     if item["source"] == "synthetic_demo" and raw["text"]["text_status"] == "review_required":
-        return [{"field": "text", "kind": "demo", "reason": "Die fünf Antworten und der Freitext sind korrekt vorgegeben. Der künstliche Prüfhinweis demonstriert die manuelle Prüfung."}]
+        return [{"field": "text", "kind": "demo", "reason": "Die Antworten und der Freitext sind synthetisch vorgegeben. Der Prüfhinweis demonstriert die manuelle Prüfung."}]
     findings = list(raw.get("findings", []))
+    if item["source"] == "upload":
+        findings.insert(0, {"field": "image", "kind": "other", "reason":
+            "Alle Felder am Original prüfen: Die Erkennung des neuen Formulars ist noch nicht ausreichend zuverlässig."})
     fields = {finding["field"] for finding in findings}
-    for i in range(1, 6):
-        field = f"q{i}"
+    for field in ANSWER_FIELDS:
         status = raw[field]["status"]
         if field not in fields and status in ("multiple", "unreadable"):
             reason = "Mehrere Markierungen sichtbar." if status == "multiple" else "Markierung nicht eindeutig lesbar oder zuordenbar."
             findings.append({"field": field, "kind": status, "reason": reason})
     text_status = raw["text"]["text_status"]
+    if raw["date"]["status"] == "unreadable" and "date" not in fields:
+        findings.append({"field": "date", "kind": "unreadable", "reason": "Reisedatum am Original prüfen."})
     if "text" not in fields and text_status in ("review_required", "unreadable"):
         reason = "Transkription und Übersetzung am Original prüfen." if text_status == "review_required" else "Freitext nicht sicher lesbar."
         findings.append({"field": "text", "kind": text_status, "reason": reason})
@@ -252,7 +257,13 @@ def build_app(settings: Settings | None = None) -> FastAPI:
                         parsed, raw_text = await provider.recognize(item["image"])
                     except ProviderError as exc:
                         error = exc
-                        if live:
+                        if live and exc.code == "alignment":
+                            # No remote request is made when local registration fails.
+                            for counter in (session.live_calls, usage):
+                                counter["sent"] -= 1
+                                counter["repeated"] -= int(repeated)
+                            attempts -= 1
+                        elif live:
                             for counter in (session.live_calls, usage):
                                 counter["failed"] += 1
                     except (Exception, asyncio.CancelledError):
@@ -270,9 +281,9 @@ def build_app(settings: Settings | None = None) -> FastAPI:
                     raise error
                 await asyncio.sleep(max(error.retry_after, 0.5 * 2 ** (attempts - 1)))
             source = item["source"] if item["source"] == "handwriting_example" else ("upload" if live else "mock_upload")
+            status = "review_required" if live else parsed.recommended_status
             item.update(source=source, raw=parsed.model_dump(),
-                        raw_text=raw_text, status=parsed.recommended_status,
-                        classification=parsed.recommended_status)
+                        raw_text=raw_text, status=status, classification=status)
         except ProviderError as exc:
             item.update(status="error", error=str(exc), error_code=exc.code)
         finally:
@@ -288,7 +299,7 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         if expected_provider is not None and model_config['provider'] != expected_provider:
             raise HTTPException(409, 'Der Modellmodus wurde geändert. Bitte starte die Verarbeitung erneut.')
         if model_config["provider"] == "openrouter":
-            return OpenRouterProvider(settings.openrouter_api_key, model_config["model"]), model_config["model"]
+            return HybridProvider(settings.openrouter_api_key, model_config["model"]), model_config["model"]
         if requires_live:
             raise HTTPException(409, "Handschrift-Beispiele benötigen aktive KI-Erkennung über OpenRouter.")
         return MockProvider(), "mock"
@@ -501,34 +512,13 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         session.batches[batch["id"]] = batch
         return batch_summary(batch)
 
-    def handwriting_items() -> list[dict]:
-        return [
-            new_item(name, normalize_image((EXAMPLE_FORMS / name).read_bytes(),
-                                           settings.max_upload_mb, settings.image_max_edge,
-                                           settings.image_jpeg_quality),
-                     number, source="handwriting_example")
-            for number, name in enumerate(HANDWRITING_FORMS, 1)
-        ]
-
     @app.post("/api/examples/handwriting")
     async def add_handwriting_examples(session: Session = Depends(session_for)):
-        existing_count = sum(len(batch["items"]) for batch in session.batches.values())
-        if existing_count + len(HANDWRITING_FORMS) > settings.max_images_per_session:
-            raise HTTPException(429, "Bildlimit erreicht.")
-        if upload_slot.locked():
-            raise HTTPException(429, "Bilder werden bereits vorbereitet. Bitte gleich erneut versuchen.")
-        async with upload_slot:
-            items = await asyncio.to_thread(handwriting_items)
-            if store.get(session.token) is None:
-                raise HTTPException(401, "Sitzung abgelaufen.")
-            ensure_image_capacity(session, items)
-            batch = new_batch("Handschrift-Beispiele · 5 Testbögen", items)
-            session.batches[batch["id"]] = batch
-        return batch_summary(batch)
+        raise HTTPException(410, "Die alten Fünf-Fragen-Beispiele passen nicht zum neuen Formular.")
 
     @app.get("/api/examples/blank-form")
     async def download_blank_form(session: Session = Depends(session_for)):
-        return FileResponse(EXAMPLE_FORMS / BLANK_FORM, media_type="image/png", filename=BLANK_FORM)
+        return Response(demo_photo({}, ""), media_type="image/jpeg", headers={"Content-Disposition": 'attachment; filename="neutraler-fragebogen.jpg"'})
 
     @app.get("/api/batches/{batch_id}")
     async def batch_detail(batch_id: str, session: Session = Depends(session_for)):
@@ -581,7 +571,8 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         await process_item(session, item, *configured_provider(
             expected_provider, requires_live=item["source"] == "handwriting_example"))
         if item["status"] == "error":
-            raise HTTPException(429 if item["error_code"] in ("budget", "rate_limit") else 502, item["error"])
+            code = 429 if item["error_code"] in ("budget", "rate_limit") else 422 if item["error_code"] == "alignment" else 502
+            raise HTTPException(code, item["error"])
         return item_summary(item)
 
     @app.post("/api/batches/{batch_id}/process", status_code=202)
@@ -640,16 +631,18 @@ def build_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(409, "Zuerst Bild erkennen oder offenes Ergebnis prüfen.")
         original = Recognition.model_validate(item["raw"])
         changed_fields = [
-            field for field in ("q1", "q2", "q3", "q4", "q5")
+            field for field in ANSWER_FIELDS
             if getattr(payload, field).model_dump() != getattr(original, field).model_dump()
         ]
         if payload.text.german_translation != original.text.german_translation:
             changed_fields.append("text")
+        if payload.date != original.date:
+            changed_fields.append("date")
         if changed_fields and not payload.evidence_confirmed:
             raise HTTPException(422, "Für jede geänderte Antwort oder Übersetzung ist ein sichtbarer Beleg zu bestätigen.")
         reasons = {}
         for field in changed_fields:
-            if field == "text" or getattr(original, field).status != "multiple" or getattr(payload, field).status != "answered":
+            if field in ("text", "date") or getattr(original, field).status != "multiple" or getattr(payload, field).status != "answered":
                 continue
             reason = payload.multiple_reasons.get(field, "").strip()
             if reason:

@@ -1,3 +1,5 @@
+> Hinweis: Historische Ergebnisse und Handschrift-Beispiele unten beziehen sich auf das alte Fünf-Fragen-Formular. Eine unabhängige Modell-Qualitätsmessung für das neue Formular steht aus.
+
 # Test- und Evaluationsplan
 
 **Zweck:** Messbar belegen, was die Digitalisierung tatsächlich korrekt erfasst – und was menschlich geprüft oder korrigiert werden musste.

@@ -9,7 +9,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from app.contracts import Recognition
-from app.main import OpenRouterProvider, build_app
+from app.main import HybridProvider, build_app
 from app.providers import ProviderError
 from scripts.evaluate_quality import score
 from .conftest import login
@@ -56,7 +56,7 @@ def test_thirty_images_deduplicate_retry_sample_and_export(monkeypatch, applicat
         finally:
             active -= 1
 
-    monkeypatch.setattr(OpenRouterProvider, "recognize", recognize)
+    monkeypatch.setattr(HybridProvider, "recognize", recognize)
     from PIL import Image
     files = []
     for number in range(30):
@@ -77,20 +77,13 @@ def test_thirty_images_deduplicate_retry_sample_and_export(monkeypatch, applicat
         assert status["items"][2]["error_code"] == "invalid_response"
         assert c.post(url + "/process?retry_failed=true", headers=headers).status_code == 202
         status = wait_run(c, url)
-        assert status["run"]["total"] == 1 and status["ready"] == 26
+        assert status["run"]["total"] == 1 and status["ready"] == 0 and status["review_required"] == 30
         assert status["budget"] == dict(sent=33, succeeded=30, failed=3, repeated=3, remaining=67)
         sample = c.post(url + "/sample", headers=headers).json()
-        picked = [x for x in sample["items"] if x["sample_selected"]]
-        assert len(picked) == 5
-        assert [x["id"] for x in c.post(url + "/sample", headers=headers).json()["items"]
-                if x["sample_selected"]] == [x["id"] for x in picked]
-        sample_url = f"{url}/items/{picked[0]['id']}"
-        payload = q_payload(c.get(sample_url).json()["raw"], evidence=True)
-        payload["q1"] = {"status": "answered", "value": 4}
-        assert c.post(sample_url + "/confirm", headers=headers, json=payload).json()["sample_corrected"]
+        assert not any(item["sample_selected"] for item in sample["items"])
         bulk = c.post(url + "/confirm-ready", headers=headers).json()
-        assert bulk["accepted"] == 25
-        assert Counter(x["confirmation_source"] for x in bulk["batch"]["items"]) == {None: 4, "sample": 1, "bulk": 25}
+        assert bulk["accepted"] == 0
+        assert all(item["status"] == "review_required" for item in bulk["batch"]["items"])
         for item in bulk["batch"]["items"]:
             if item["status"] != "review_required":
                 continue
@@ -116,7 +109,7 @@ def test_batch_demo_is_opt_in_and_uses_no_live_calls(application, monkeypatch):
                        openrouter_api_key="test-only", openrouter_model="simulated")
     async def unexpected(self, image):
         raise AssertionError("Demo must not contact OpenRouter")
-    monkeypatch.setattr(OpenRouterProvider, "recognize", unexpected)
+    monkeypatch.setattr(HybridProvider, "recognize", unexpected)
     with TestClient(build_app(settings)) as client:
         headers = login(client)
         batch = client.post("/api/demo?full_batch=true", headers=headers).json()
@@ -209,15 +202,15 @@ def test_demo_image_30_keeps_visible_multiple_marks(client):
 
 
 def test_justified_correction_is_private_and_only_latest_final_is_shown(application, monkeypatch):
-    from app.demo import FIXTURES, demo_photo
+    from app.demo import make_demo_items, demo_photo
     from app.export import COLUMNS
     from app.providers import MockProvider
 
     async def recognize(self, image):
-        return Recognition.model_validate(FIXTURES[1]["recognition"]), "unchanged mock output"
+        return make_demo_items()[1][2], "unchanged mock output"
 
     monkeypatch.setattr(MockProvider, "recognize", recognize)
-    values = [2, None, 3, 3, 1]
+    values = {"q1": 2, "q2": None, "q3": 3, "q4": 3, "q5": 1}
     photo = demo_photo(values, "")
     with TestClient(application) as client, TestClient(application) as outsider:
         headers = login(client)
@@ -258,8 +251,8 @@ def test_justified_correction_is_private_and_only_latest_final_is_shown(applicat
 
 def test_ground_truth_exposes_false_green_and_detected_warnings():
     expected = {"schema_version": 1, "cases": [
-        {"id": str(i), "requires_review": i == 1, "answers": {q: VALID_RESULT[q] for q in ("q1","q2","q3","q4","q5")},
-         **{k: VALID_RESULT["text"][k] for k in ("original_transcript","german_translation","text_status")}}
+        {"id": str(i), "requires_review": i == 1, "answers": {f"q{i}": VALID_RESULT[f"q{i}"] for i in range(1,39)},
+         "date": VALID_RESULT["date"], **{k: VALID_RESULT["text"][k] for k in ("original_transcript","german_translation","text_status")}}
         for i in range(2)
     ]}
     observed = {"source": "live", "cases": [
@@ -270,6 +263,6 @@ def test_ground_truth_exposes_false_green_and_detected_warnings():
     ]}
     result = score(expected, observed)
     assert result["false_green"] == 1 and result["green"] == 1
-    assert result["field_hits"] == 9 and result["fields"] == 10
+    assert result["field_hits"] == 75 and result["fields"] == 76
     assert result["complete_hits"] == 1 and result["warnings_detected"] == 1
     assert result["individually_reviewed"] == 1 and result["corrected"] == 1

@@ -1,13 +1,15 @@
 # Form Digitizer – Fragebogen-Digitalisierung
 
-**Ausführbarer MVP (Stand: 07.11.2026), nicht produktionsreif.** Neutraler Prototyp zur Digitalisierung von Papierfragebögen. Fünf Ankreuzfragen (1–4) und ein Freitextfeld werden aus Fotos erfasst, bei Bedarf manuell geprüft und als **final bestätigte CSV** exportiert. Freitexte werden ins Deutsche übersetzt; es erfolgt **keine inhaltliche Analyse**.
+**Ausführbarer MVP (Stand: 07.11.2026), nicht produktionsreif.** Neutraler Prototyp zur Digitalisierung von Papierfragebögen. 34 Bewertungsfragen (1–4), vier Ja/Nein-Fragen, das Reisedatum und ein Freitextfeld werden aus Fotos erfasst, bei Bedarf manuell geprüft und als **final bestätigte CSV** exportiert. Freitexte werden ins Deutsche übersetzt; es erfolgt **keine inhaltliche Analyse**.
 
-> Öffentliches Testprojekt: Ausschließlich selbst erstellte oder synthetische Fotos verwenden. **Keine echten Kunden-, Firmen- oder Personendaten!** Bei OpenRouter-Nutzung gehen Bilder an einen externen KI-Dienst.
+> Öffentliches Testprojekt: Ausschließlich selbst erstellte oder synthetische Fotos verwenden. **Keine echten Kunden-, Firmen- oder Personendaten!** Bei OpenRouter-Nutzung wird der erkannte Freitextausschnitt an einen externen KI-Dienst übertragen. Auch Freitext kann persönliche Angaben enthalten.
 
 ## Implementierte Funktionen
 
 - Mehrfach- und Browser-Ordnerimport (JPEG/PNG), serverseitiger Verarbeitungslauf für 30 Bögen mit Fortschritt und Fehlerwiederholung, stabile Vorgangs- und Bild-IDs.
+- Markierungserkennung lokal anhand einer passenden leeren Referenz; das Modell verarbeitet nur den nach Ausrichtung ausgeschnittenen Freitext. Bei fehlgeschlagener Ausrichtung erfolgt kein Modellaufruf. Das Reisedatum wird manuell erfasst.
 - Prüfwarteschlange, freiwillige Stichprobe und getrennte Herkunft von Sammelübernahme und Einzelprüfung.
+- Modellergebnisse des neuen Fragebogens müssen derzeit vollständig einzeln am Original geprüft werden; die Sammelbestätigung ist für sie gesperrt. Die synthetische Demo zeigt weiterhin den früheren Sammelablauf.
 - Dreispaltenansicht: Originalbild, unveränderte KI-Erkennung, finaler Datensatz. Grün = technische Prüfregeln bestanden, **keine 100-%-Garantie**. Unsichere Ergebnisse manuell prüfen und korrigieren.
 - Eindeutig leere Felder als **Keine Antwort**; mehrere/unklare Kreuze werden nicht geraten. Wert nachtragen nur mit bestätigtem sichtbaren Beleg.
 - Originalsprachige Transkription und Übersetzung nach Deutsch, ohne Glättung.
@@ -29,7 +31,7 @@ python -m uvicorn app.main:app --reload
 
 Im Browser **http://127.0.0.1:8000** öffnen. `bootstrap_local.py` erzeugt ein privates `.env` und zeigt einmalig zwei zufällige Passwörter für die Konten **admin** und **test**. Die Datei `.env` niemals in Git einchecken. Sollte PowerShell die Aktivierung verweigern, die Befehle mit `.\.venv\Scripts\python.exe` ausführen. Python 3.12+ erforderlich.
 
-Unter **„30-Bögen-Demo ohne KI“** erscheint sofort ein Testvorgang mit 26 übernahmebereiten und vier zu prüfenden Bögen. Der Ablauf über Einzelprüfung, Sammelbestätigung und CSV benötigt dabei keine Anbieteraufrufe. **„Handschrift-Beispiele mit KI testen“** lädt fünf fiktive Testbögen in einen eigenen Vorgang. **„Leeren Fragebogen herunterladen“** stellt die unbeschriebene Vorlage bereit. Die echten Modellaufrufe beginnen erst über **„KI-Erkennung starten“**. Eigene Foto-Uploads erhalten im Mock-Modus ausdrücklich **keine Schein-Erkennung**.
+Unter **„30-Bögen-Demo ohne KI“** erscheint sofort ein Testvorgang mit 26 übernahmebereiten und vier zu prüfenden Bögen. Der Ablauf über Einzelprüfung, Sammelbestätigung und CSV benötigt dabei keine Anbieteraufrufe. Die bisherigen Handschrift-Beispiele wurden zurückgezogen, da sie das alte Formular zeigen. **„Leeren Fragebogen herunterladen“** stellt die unbeschriebene Vorlage bereit. Ein erster Modelltest des neuen Formulars mit drei synthetischen Bögen zeigte gravierende Erkennungsfehler; alle Modellergebnisse müssen einzeln geprüft werden. Die echten Modellaufrufe beginnen erst über **„KI-Erkennung starten“**. Eigene Foto-Uploads erhalten im Mock-Modus ausdrücklich **keine Schein-Erkennung**.
 
 ### Mit Gemini über OpenRouter
 
@@ -41,7 +43,9 @@ OPENROUTER_API_KEY=DEIN_API_SCHLUESSEL
 OPENROUTER_MODEL=google/gemini-2.5-flash
 ~~~
 
-Die Modell-ID ist nur ein **Beispiel**. Vorher die Verfügbarkeit eines bildfähigen Gemini-Modells unter https://openrouter.ai/models prüfen. Es können API-Kosten entstehen. Standardmäßig gelten 100 Live-Aufrufe pro Sitzung und 250 pro Prozess. Auch Fehler und Wiederholungen zählen. Die Werte sind in der [.env-Vorlage](.env.example) dokumentiert. Ein Ausgabenlimit beim Anbieter bleibt sinnvoll. Die bisherige Live-Stichprobe umfasst nur drei synthetische Druckbögen.
+Die Modell-ID ist nur ein **Beispiel**. Es können API-Kosten entstehen. Standardmäßig gelten 100 Live-Aufrufe pro Sitzung und 250 pro Prozess. Die neue synthetische Stichprobe ist in [UMSTELLUNG_FORMULAR.md](docs/UMSTELLUNG_FORMULAR.md) dokumentiert. Ein lokaler Modellserver ist noch nicht angebunden.
+
+Für die private Originalvorlage wird lokal die unbeschriebene Referenz `local-data/omr-original-reference.png` benötigt; sie wird nicht versioniert. Die Referenz kann einmalig mit `python -m scripts.prepare_omr_reference PFAD_ZUR_LEEREN_PDF` erzeugt werden (benötigt zusätzlich PyMuPDF). Die Vorgaben gelten für das geprüfte einseitige Layout. Eine andere Version benötigt eine neue Kalibrierung. Die Markierungserkennung ist ein Prototyp und nicht für ungeprüfte Übernahmen freigegeben.
 
 Tests: `python -m pytest -q`.
 

@@ -13,7 +13,9 @@ from app.providers import OpenRouterProvider, ProviderError
 
 
 VALID_RESULT = {
-    **{f'q{i}': {'value': (i % 4) + 1, 'status':'answered'} for i in range(1,6)},
+    **{f'q{i}': {'value': (i % 4) + 1, 'status':'answered'} for i in range(1,35)},
+    **{f'q{i}': {'value': 1, 'status': 'answered'} for i in range(35,39)},
+    'date': {'value': '', 'status': 'no_answer'},
     'text': {'original_transcript':'Hello there', 'source_language':'en',
              'german_translation':'Hallo', 'text_status':'translated'},
     'warnings': [],

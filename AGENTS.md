@@ -7,7 +7,7 @@ Dieses **öffentliche** Repository beschreibt einen neutralen Form-Digitizer-Pil
 - **Keine Unternehmensbezüge**, keine nichtöffentlichen Formularvorlagen, keine realen Kunden- oder Personendaten.
 - Niemals geheime Schlüssel, Zugangsdaten, Session-Secrets, Uploads, Ergebnis-CSV oder Rohbilder committen.
 - Architektur und UX zuerst gegen README und docs/MVP.md abgleichen; bei Änderungen die Spezifikation aktualisieren.
-- **Ein Formularlayout**, 5 Fragen mit Antwortwerten 1–4 und ca. 4–5 Zeilen handschriftlichem Freitext.
+- **Ein Formularlayout** mit 34 Bewertungen (1–4), vier Ja/Nein-Fragen, Reisedatum und handschriftlichem Freitext. Namen, Name der Reiseleitung und Logos nicht als Felder erfassen.
 - Batch-Upload von Bildern, bearbeitbarer Vorgangsname, stabile Vorgangs-/Bild-IDs.
 - Dreispalten-Prüfung: Originalbild, unveränderter Modellvorschlag, final bestätigtes Ergebnis.
 - Kein „100 % sicher“ bei grünen Fällen; Unsicherheiten sichtbar und manuell prüfbar halten.

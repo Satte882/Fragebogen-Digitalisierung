@@ -548,6 +548,8 @@ async function openItem(itemId) {
 function fieldLabel(field) {
   if (field === 'text') return 'Freitext';
   if (field === 'image') return 'Bild';
+  if (field === 'date') return 'Reisedatum';
+  if (FORM_LABELS[field]) return FORM_LABELS[field];
   return 'Frage ' + field.slice(1);
 }
 function findingTitle(finding) {
@@ -566,13 +568,6 @@ function focusField(field, scrollToImage = true) {
   const item = state.item;
   const demo = item.source === 'synthetic_demo';
   let region = item.raw?.regions?.[field];
-  if (demo && field !== 'image') {
-    if (field === 'text') region = [.07, .74, .93, .95];
-    else {
-      const y = (210 + (Number(field.slice(1)) - 1) * 125) / 1230;
-      region = [.07, y, .86, y + .083];
-    }
-  }
   const valid = Array.isArray(region) && region.length === 4 &&
     region.every(x => Number.isFinite(x) && x >= 0 && x <= 1) &&
     region[0] < region[2] && region[1] < region[3];
@@ -602,7 +597,7 @@ function renderFindings(item) {
   const findings = item.findings || [];
   list.hidden = !findings.length;
   if (findings.length) list.append(element('h4', item.source === 'synthetic_demo' ? 'Prüfhinweise zur Demo' : 'Warum prüfen?'));
-  if (findings.some(f => f.kind === 'demo')) list.append(element('p', 'Bewertungsfragen 1–5: keine Auffälligkeiten.', 'small'));
+  if (findings.some(f => f.kind === 'demo')) list.append(element('p', 'Die Antworten sind für die Demo vorgegeben.', 'small'));
   for (const finding of findings) {
     const row = element('div', null, 'finding');
     row.append(focusButton(finding.field, findingTitle(finding)));
@@ -627,14 +622,17 @@ function renderRaw(item) {
     block.append(element('p', item.error || 'Noch keine Erkennung durchgeführt.', 'small')); return;
   }
   block.append(element('h4', 'Aus dem Original erfasst', 'recognition-section-title'));
-  for (let i = 1; i <= 5; i++) {
+  for (let i = 1; i <= 38; i++) {
     const field = item.raw[`q${i}`];
     const node = element('div', null, 'field' + (['unreadable','multiple'].includes(field.status) ? ' warning' : ''));
-    node.append(focusButton(`q${i}`, `Frage ${i}`));
+    node.append(focusButton(`q${i}`, fieldLabel(`q${i}`)));
     node.classList.add('answer-row');
-    node.append(element('div', field.status === 'answered' ? field.value : LABELS[field.status] || field.status, 'answer-value'));
+    node.append(element('div', field.status === 'answered' ? (YES_NO_FIELDS.has(`q${i}`) ? (field.value === 1 ? 'Ja' : 'Nein') : field.value) : LABELS[field.status] || field.status, 'answer-value'));
     block.append(node);
   }
+  const dateNode = element('div', null, 'field');
+  dateNode.append(focusButton('date', 'Reisedatum'), element('div', item.raw.date.value || LABELS[item.raw.date.status], 'answer-value'));
+  block.append(dateNode);
   const original = element('section', null, 'field recognition-text');
   original.append(element('h4', 'Handschriftlicher Originaltext', 'recognition-section-title'),
     focusButton('text', displayLanguage(item.raw.text.source_language)));
@@ -680,16 +678,27 @@ function renderFinal(item) {
   const localDraft = edit ? drafts.get(item.id) : null;
   const data = item.final || localDraft || item.draft || item.raw;
   $('evidence-confirmed').checked = Boolean(localDraft?.evidence_confirmed);
-  for (let i = 1; i <= 5; i++) {
+  const dateField = element('div', null, 'field');
+  dateField.dataset.focusField = 'date';
+  const dateLabel = element('label', 'Reisedatum (wie angegeben)');
+  const dateInput = element('input'); dateInput.id = 'final-date'; dateInput.value = data.date.value; dateInput.maxLength = 120; dateInput.disabled = !edit;
+  dateLabel.append(dateInput); dateField.append(dateLabel);
+  const dateStatusLabel = element('label', 'Status Reisedatum');
+  const dateStatus = element('select'); dateStatus.id = 'final-date-status';
+  for (const [value, label] of [['answered','Erfasst'],['no_answer','Keine Angabe'],['unreadable','Unlesbar']]) {
+    const option = element('option', label); option.value = value; dateStatus.append(option);
+  }
+  dateStatus.value = data.date.status; dateStatus.disabled = !edit; dateStatusLabel.append(dateStatus); dateField.append(dateStatusLabel); parent.append(dateField);
+  for (let i = 1; i <= 38; i++) {
     const container = element('div', null, 'field final-answer');
     const original = item.raw?.[`q${i}`];
     if (item.findings?.some(finding => finding.field === `q${i}`)) container.classList.add('warning');
     const answer = data[`q${i}`];
     markChanged(container, Boolean(original && (original.value !== answer.value || original.status !== answer.status)));
     container.dataset.focusField = `q${i}`;
-    const label = element('label', `Frage ${i}`);
+    const label = element('label', fieldLabel(`q${i}`));
     const select = element('select'); select.id = `final-q${i}`;
-    for (const entry of answerOptions) {
+    for (const entry of (YES_NO_FIELDS.has(`q${i}`) ? [{value:'answered:1',label:'Ja'},{value:'answered:2',label:'Nein'},...answerOptions.slice(4)] : answerOptions)) {
       const opt = element('option', entry.label); opt.value = entry.value;
       select.append(opt);
     }
@@ -711,7 +720,7 @@ function renderFinal(item) {
       }
     } else {
       container.classList.add('answer-row');
-      container.append(element('span', `Frage ${i}`), element('span', answer.value ?? LABELS[answer.status], 'answer-value'));
+      container.append(element('span', fieldLabel(`q${i}`)), element('span', answer.status === 'answered' && YES_NO_FIELDS.has(`q${i}`) ? (answer.value === 1 ? 'Ja' : 'Nein') : (answer.value ?? LABELS[answer.status]), 'answer-value'));
       select.hidden = true;
       container.append(select);
     }
@@ -783,10 +792,10 @@ function renderDetail() {
   $('source-note').textContent = item.source === 'synthetic_demo'
     ? 'Vorgegebene Demodaten für den Prüfablauf.'
     : item.source === 'mock_upload' ? 'Demo-Adapter ohne automatische Erkennung.'
-    : item.raw ? 'Echte KI-Erkennung über OpenRouter. Bitte am Originalfoto prüfen.'
+    : item.raw ? 'Markierungen lokal erkannt; Freitext per Modell verarbeitet. Bitte alle Felder am Original prüfen.'
     : item.source === 'handwriting_example' ? 'Handschriftlicher Testbogen. Noch kein Erkennungsergebnis vorhanden.'
     : 'Hochgeladenes Original. Noch kein Erkennungsergebnis vorhanden.';
-  $('raw-summary').textContent = item.source === 'synthetic_demo' ? 'Vorgegebene Demodaten (JSON)' : 'Unveränderte Modellantwort (JSON)';
+  $('raw-summary').textContent = item.source === 'synthetic_demo' ? 'Vorgegebene Demodaten (JSON)' : 'Unveränderte Modellantwort zum Freitext (JSON)';
   $('raw-json').textContent = item.raw_text || '(noch keine KI-Ausgabe)';
   $('recognize-one-button').classList.toggle('ai-start', state.provider === 'openrouter');
   $('recognize-one-button').textContent = state.provider === 'openrouter' ? 'KI-Erkennung für dieses Bild starten' : 'Dieses Bild im Demo-Modus verarbeiten';
@@ -838,7 +847,7 @@ $('reopen-button').addEventListener('click', async () => {
 });
 function confirmationPayload() {
   const final = { evidence_confirmed: $('evidence-confirmed').checked, multiple_reasons: {} };
-  for (let i = 1; i <= 5; i++) {
+  for (let i = 1; i <= 38; i++) {
     const choice = $(`final-q${i}`).value;
     final[`q${i}`] = choice.startsWith('answered:')
       ? {status:'answered',value:Number(choice.split(':')[1])}
@@ -847,6 +856,7 @@ function confirmationPayload() {
     if (reason && final[`q${i}`].status === 'answered') final.multiple_reasons[`q${i}`] = reason.value;
   }
   final.text = { german_translation:$('final-text').value, text_status:$('final-text-status').value };
+  final.date = { value:$('final-date').value, status:$('final-date-status').value };
   return final;
 }
 function warnDraftExit(event) {
@@ -871,9 +881,10 @@ function rememberDraft() {
   const payload = confirmationPayload();
   drafts.set(state.itemId, payload);
   const baseline = state.item.draft || state.item.raw;
-  const modified = ['q1','q2','q3','q4','q5'].some(key =>
+  const modified = Object.keys(FORM_LABELS).some(key =>
     payload[key].value !== baseline[key].value || payload[key].status !== baseline[key].status) ||
-    payload.text.german_translation !== baseline.text.german_translation || payload.text.text_status !== baseline.text.text_status;
+    payload.text.german_translation !== baseline.text.german_translation || payload.text.text_status !== baseline.text.text_status ||
+    payload.date.value !== baseline.date.value || payload.date.status !== baseline.date.status;
   if (modified) dirtyDrafts.add(state.itemId);
   else dirtyDrafts.delete(state.itemId);
   trackDraftExit();
@@ -894,7 +905,7 @@ function rememberDraft() {
   if (!hasChanges) $('evidence-confirmed').checked = false;
 }
 $('final-fields').addEventListener('input', event => {
-  const question = event.target.id.match(/^final-(q[1-5])$/);
+  const question = event.target.id.match(/^final-(q[0-9]+)$/);
   const reason = question && $(`multiple-reason-${question[1]}`);
   if (reason) reason.value = '';
   $('evidence-confirmed').checked = false;
@@ -934,6 +945,10 @@ $('confirm-button').addEventListener('click', async () => {
     }
     if (payload.text.text_status === 'review_required') {
       fieldError($('final-text-status'), 'Bitte wähle einen abschließenden Status für den Freitext.');
+      return;
+    }
+    if ((payload.date.status === 'answered') !== Boolean(payload.date.value.trim())) {
+      fieldError($('final-date'), 'Datum und Status müssen zusammenpassen.');
       return;
     }
     const text = payload.text.german_translation.trim();

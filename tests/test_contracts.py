@@ -47,7 +47,9 @@ def test_json_model_parsing():
 
 def test_structured_findings_require_review_and_invalid_regions_are_ignored():
     data = {
-        **{f"q{i}": {"value": 4, "status": "answered"} for i in range(1, 6)},
+        **{f"q{i}": {"value": 4, "status": "answered"} for i in range(1, 35)},
+        **{f"q{i}": {"value": 1, "status": "answered"} for i in range(35, 39)},
+        "date": {"value": "", "status": "no_answer"},
         "text": {"original_transcript": "", "source_language": "unknown",
                  "german_translation": "", "text_status": "empty"},
         "findings": [{"field": "q3", "kind": "unclear_mark", "reason": "Markierung unsicher."}],
@@ -69,7 +71,8 @@ def test_csv_only_final_no_raw_fields():
     batch = {'id':'batch-test', 'name':'Event A', 'items':{
         'i1':{'id':'i1','filename':'one.jpg','sequence':1,'status':'confirmed','review_mode':'corrected',
               'raw':{'secret':'SHOULD_NOT_EXPORT'},
-              'final':{**{f'q{i}':{'value':None,'status':'no_answer'} for i in range(1,6)},
+              'final':{**{f'q{i}':{'value':None,'status':'no_answer'} for i in range(1,39)},
+                       'date': {'value':'','status':'no_answer'},
                        'text':{'german_translation':'=HYPERLINK("evil")','text_status':'translated'}}},
         'i2':{'id':'i2','filename':'two.jpg','sequence':2,'status':'review_required','review_mode':None,'final':None},
     }}

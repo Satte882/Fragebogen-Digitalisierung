@@ -10,7 +10,7 @@
 
 ## 2. Ausgangsformular
 
-- Genau fünf Bewertungsfragen, je eine Skala mit den Antwortoptionen **1, 2, 3, 4**.
+- 34 Bewertungsfragen mit **1, 2, 3, 4**, vier Ja/Nein-Fragen und ein Reisedatum. Personen- und Reiseleitungsnamen werden nicht erfasst.
 - Jede Frage kann eine eindeutige Markierung, keine Markierung, mehrere Markierungen oder eine nicht sicher lesbare Markierung enthalten.
 - Ein Freitextfeld für circa vier bis fünf handschriftliche Zeilen; Schrift kann mehrsprachig sein.
 - Ein eigener neutraler Musterbogen liegt unter **examples/musterfragebogen.html**.
@@ -40,7 +40,7 @@ Einfaches Login mit Administrator- und Testrolle. Keine öffentliche Datenverarb
 
 - Auswahl **eines lokalen Fotoordners** oder alternativ mehrerer Einzelbilder im Browser; der Ordnername ist ausschließlich ein Vorschlag.
 - Unterstützte MVP-Eingaben: **JPEG und PNG**. Andere Formate erst nach Bedarf, keine automatische PDF-Erstellung.
-- Fünf versionierte Handschrift-Beispiele werden als offene Bilder in den eigenen Vorgang geladen. Erst die ausdrücklich gestartete Erkennung übermittelt sie ans Modell. Die leere Vorlage ist separat nach Login herunterladbar. Die vorbereitete 30-Bögen-Demo bleibt ohne Modellaufrufe verfügbar.
+- Die alten Handschrift-Beispiele sind deaktiviert, weil sie das frühere Formular zeigen. Die neutrale leere Vorlage ist nach Login herunterladbar. Die vorbereitete 30-Bögen-Demo bleibt ohne Modellaufrufe verfügbar.
 - Die Demo ist für Desktop-PCs ausgelegt. Maßgeblich für die UI-Abnahme sind 1366 × 768 Pixel und größere Desktop-Fenster. Breite Arbeitsflächen sollen ausgenutzt werden. Handy und Tablet gehören nicht zur UI-Abnahme.
 - Vorgangsname ist vor und nach dem Import editierbar (Beispiel: „Veranstaltung Nord – 02.05.2026“). Ein Hinweis erklärt die Übernahme in die CSV. Die Oberfläche bildet die Bogenbezeichnung aus dem aktuellen Vorgangsnamen und der laufenden Nummer (z. B. „Veranstaltung Nord – 02.05.2026 · Bogen 001“). Beim Umbenennen bleiben Vorgangs-ID, Bild-ID, Nummer und ursprünglicher Dateiname erhalten.
 - System vergibt eindeutige Vorgangs-ID und je Bild eine stabile Bild-ID; dazu Dateiname und Reihenfolge.
@@ -62,7 +62,7 @@ Die Vorgangsübersicht zeigt standardmäßig „Zu prüfen“, wenn Prüffälle 
 
 | Links: Original | Mitte: KI-Erkennung | Rechts: Finaler Datensatz |
 | --- | --- | --- |
-| Eingereichtes Foto in vergrößerbarer Ansicht; ein-/ausblendbar | Originale, unveränderte Modellantwort **strukturiert dargestellt**; Feldstatus, Originaltranskript und Übersetzung sichtbar | Validierte fünf Werte und deutscher Freitext; hier werden menschliche Korrekturen vorgenommen und endgültig übernommen |
+| Eingereichtes Foto in vergrößerbarer Ansicht; ein-/ausblendbar | Originale, unveränderte Modellantwort **strukturiert dargestellt**; Feldstatus, Originaltranskript und Übersetzung sichtbar | Validierte Antworten, Reisedatum und deutscher Freitext; hier werden menschliche Korrekturen vorgenommen und endgültig übernommen |
 
 **Übernahmebereiter Fall:** Rechts stehen die Werte bereits als Vorschlag. Aktion „Final übernehmen“ übernimmt diese ohne Änderungen; optional kann der Nutzer auf „Bearbeiten“ wechseln.
 
@@ -92,7 +92,7 @@ Die Vorgangsübersicht zeigt standardmäßig „Zu prüfen“, wenn Prüffälle 
 
 ## 6. MVP-Abnahme
 
-- [ ] Fünf Fragen und Freitext sind auf dem neutralen Musterbogen enthalten.
+- [ ] Alle Fragen, Reisedatum und Freitext sind auf dem neutralen Musterbogen enthalten.
 - [ ] Ordnerimport mit 30 Fotos funktioniert; Vorgangsname bleibt editierbar und Bilder bleiben zugeordnet.
 - [ ] Alle Fotos erscheinen mit eindeutiger Bild-ID und korrekt getrenntem Status.
 - [ ] KI liefert strukturierte Werte, Originaltranskript und deutsche Übersetzung oder markiert Unsicherheit.
